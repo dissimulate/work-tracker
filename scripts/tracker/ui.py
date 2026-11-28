@@ -103,12 +103,17 @@ def herdr(*args: str) -> dict | None:
 
 
 def open_in_herdr(slug: str, ident: str = "") -> bool:
-    """Show the tracker in its tab: the one it has, or a new one. False when Herdr cannot, or has no mod to show it."""
+    """Show the tracker in its tab: the one it has, or a new one. False when Herdr cannot, or has no mod to show it.
+    Run in a Herdr terminal, the tab is that terminal's space's: with no space named, Herdr puts a new tab in the space
+    on screen, which is another one when an agent runs this while the user looks elsewhere."""
     window = herdr("ls") if mod_dir().is_dir() else None
     if window is None:
         return False
-    name = f"tracker: {slug}"
-    for space in window.get("spaces", []):
+    name, spaces = f"tracker: {slug}", window.get("spaces", [])
+    terminal = os.environ.get("HC_TERMINAL_ID")
+    own = next((x for x in spaces for tab in x.get("tabs", [])
+                if terminal and any(t.get("terminal") == terminal for t in tab.get("terminals", []))), None)
+    for space in [own] if own else spaces:
         for tab in space.get("tabs", []):
             if tab.get("name") == name and herdr("do", "tab.select", json.dumps({"id": tab["id"]})) is not None:
                 if ident:  # the tab runs: the mod's nextCommand() takes it
@@ -116,7 +121,8 @@ def open_in_herdr(slug: str, ident: str = "") -> bool:
                 return True
     props = {"slug": slug, **({"open": ident} if ident else {}),
              **({"trackers": str(HOME)} if "TRACKER_HOME" in os.environ else {})}  # the mod's own home is the default
-    return herdr("do", "tab.new", json.dumps({"name": name, "mod": MOD_NAME, "props": props})) is not None
+    new = {"name": name, **({"space": own["id"]} if own else {}), "mod": MOD_NAME, "props": props}
+    return herdr("do", "tab.new", json.dumps(new)) is not None
 
 
 def own_shell() -> Path:

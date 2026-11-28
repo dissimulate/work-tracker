@@ -4991,6 +4991,30 @@ class Ui(unittest.TestCase):
             self.assertNotRegex(listed, rf"(?m)^\s+{name}\s")
         self.assertRegex(listed, r"(?m)^\s+open\s")
 
+    def test_blocks_sets_which_blocks_the_view_shows_and_their_order(self):
+        s, _ = new_tracker("Blocks")
+        self.addCleanup(lambda: store.VIEW_FILE.unlink(missing_ok=True))
+        default = list(viewmodel.DEFAULT_BLOCKS)
+        self.assertEqual(data(s)["blocks"], default)
+        self.assertNotIn("prs", default)  # a new block changes no one's view until they ask for it
+        run("blocks", "actions", "decisions", "prs", "sequence")
+        chosen = ["actions", "decisions", "prs", "sequence"]
+        self.assertEqual(data(s)["blocks"], chosen)
+        self.assertIn("actions decisions prs sequence", run("blocks"))
+        self.assertIn("pulls", run("blocks", "actions", "pulls", code=2))  # an unknown name changes nothing
+        self.assertIn("twice", run("blocks", "actions", "actions", code=2))
+        self.assertEqual(data(s)["blocks"], chosen)
+        run("blocks", "--reset")
+        self.assertEqual(data(s)["blocks"], default)
+        store.write_json(store.VIEW_FILE, {"blocks": ["prs", "gone", 3]})  # a hand edit: what is known stays
+        self.assertEqual(data(s)["blocks"], ["prs"])
+        store.write_json(store.VIEW_FILE, {"blocks": []})
+        self.assertEqual(data(s)["blocks"], default)
+
+    def test_the_ui_draws_every_block_the_cli_names(self):
+        drawn = re.search(r"const blocks = \{(.*?)\n      \};", (ROOT / "ui/view.js").read_text(), re.S).group(1)
+        self.assertEqual(re.findall(r"(?m)^        (\w+): \(\) =>", drawn), list(viewmodel.BLOCKS))
+
     def test_every_status_has_a_meaning_in_the_ui(self):
         table = re.search(r"export const MEANINGS = \{(.*?)\n\};", (ROOT / "ui/model.js").read_text(), re.S).group(1)
         for kind, stages in schema.LIFECYCLES.items():
@@ -5027,6 +5051,33 @@ class Ui(unittest.TestCase):
             run("--tracker", s, "open", "T-1")
             self.assertEqual(calls[1:], [("do", "tab.select", json.dumps({"id": "tb1"})),
                                          ("do", f"work-tracker.open:{s}/T-1")])
+
+    def test_open_in_a_herdr_terminal_shows_the_tab_in_that_terminals_space(self):
+        s = self.tracker()
+        name, calls = f"tracker: {s}", []
+
+        def herdr(*args):
+            calls.append(args)
+            if args == ("ls",):
+                return {"spaces": [
+                    {"id": "sp1", "tabs": [{"id": "tb1", "name": name, "terminals": []}] * elsewhere},
+                    {"id": "sp2", "tabs": [{"id": "tb2", "name": "work", "terminals": [{"terminal": "t7"}]},
+                                           *([{"id": "tb3", "name": name, "terminals": []}] * here)]}]}
+            return {"ok": True}
+        home = Path(tempfile.mkdtemp(dir=BASE))
+        (home / "mods/work-tracker").mkdir(parents=True)
+        with mock.patch.object(ui, "herdr", herdr), mock.patch.object(ui, "herdr_home", lambda: home), \
+                mock.patch.dict(os.environ, {"HC_TERMINAL_ID": "t7"}):
+            elsewhere, here = 1, 0  # another space's tab of this tracker is not this space's
+            run("--tracker", s, "open")
+            self.assertEqual(calls[-1][:2], ("do", "tab.new"))
+            self.assertEqual(json.loads(calls[-1][2])["space"], "sp2")
+            here = 1
+            run("--tracker", s, "open")
+            self.assertEqual(calls[-1], ("do", "tab.select", json.dumps({"id": "tb3"})))
+            with mock.patch.dict(os.environ, {"HC_TERMINAL_ID": "t99"}):  # one Herdr shows nowhere: as outside it
+                run("--tracker", s, "open")
+            self.assertEqual(calls[-1], ("do", "tab.select", json.dumps({"id": "tb1"})))
 
     def test_open_falls_back_to_the_window_and_says_when_it_has_neither(self):
         s = self.tracker()
