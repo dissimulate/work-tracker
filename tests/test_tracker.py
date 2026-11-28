@@ -5052,6 +5052,33 @@ class Ui(unittest.TestCase):
             self.assertEqual(calls[1:], [("do", "tab.select", json.dumps({"id": "tb1"})),
                                          ("do", f"work-tracker.open:{s}/T-1")])
 
+    def test_open_in_a_herdr_terminal_shows_the_tab_in_that_terminals_space(self):
+        s = self.tracker()
+        name, calls = f"tracker: {s}", []
+
+        def herdr(*args):
+            calls.append(args)
+            if args == ("ls",):
+                return {"spaces": [
+                    {"id": "sp1", "tabs": [{"id": "tb1", "name": name, "terminals": []}] * elsewhere},
+                    {"id": "sp2", "tabs": [{"id": "tb2", "name": "work", "terminals": [{"terminal": "t7"}]},
+                                           *([{"id": "tb3", "name": name, "terminals": []}] * here)]}]}
+            return {"ok": True}
+        home = Path(tempfile.mkdtemp(dir=BASE))
+        (home / "mods/work-tracker").mkdir(parents=True)
+        with mock.patch.object(ui, "herdr", herdr), mock.patch.object(ui, "herdr_home", lambda: home), \
+                mock.patch.dict(os.environ, {"HC_TERMINAL_ID": "t7"}):
+            elsewhere, here = 1, 0  # another space's tab of this tracker is not this space's
+            run("--tracker", s, "open")
+            self.assertEqual(calls[-1][:2], ("do", "tab.new"))
+            self.assertEqual(json.loads(calls[-1][2])["space"], "sp2")
+            here = 1
+            run("--tracker", s, "open")
+            self.assertEqual(calls[-1], ("do", "tab.select", json.dumps({"id": "tb3"})))
+            with mock.patch.dict(os.environ, {"HC_TERMINAL_ID": "t99"}):  # one Herdr shows nowhere: as outside it
+                run("--tracker", s, "open")
+            self.assertEqual(calls[-1], ("do", "tab.select", json.dumps({"id": "tb1"})))
+
     def test_open_falls_back_to_the_window_and_says_when_it_has_neither(self):
         s = self.tracker()
         with mock.patch.object(ui, "herdr", lambda *args: None):
