@@ -16,7 +16,7 @@ from .system import die, entered_via, plugin_version, session_id
 from .markdown import (BULLET, bullets, frontmatter_problems, link_ident, parse_links, parse_meta, render_frontmatter,
     section, section_span, split_frontmatter, strip_comments, Link)
 from .store import HOME, append, atomic_write, read_json, write_json
-from .schema import (BLOCKER, DEFAULT_LABELS, EVENTS, EVENTS_FILE, EVIDENCE_DIR, ISSUE, KEYS, KINDS, OPEN_PR,
+from .schema import (BLOCKER, DEFAULT_LABELS, EVENTS, EVENTS_FILE, EVIDENCE_DIR, ISSUE, KEYS, KINDS, OPEN_PR, STEPS,
     PR_MATCH_TTL_S, PR_STAGE, PR_STATES, QUIET_KINDS, SCALES, STATE_KEEP_DAYS, STATUSES, csv, id_kind, kind_names,
     parse_day, show_value, stage_of, utc_now, utc_seconds, Stage)
 
@@ -1022,12 +1022,25 @@ def close_action(tr: Tracker, a: Record, status: str, notes: list[str] | None = 
 
 
 def append_notes(a: Record, notes: list[str]) -> None:
-    """A bullet per note at the end of an action's body, one list. Undated: the log line each write adds dates it."""
+    """A bullet per note at the end of an action's notes, one list, before its steps. Undated: the log line each write
+    adds dates it."""
     if not notes:
         return
-    text = a.path.read_text().rstrip("\n")
+    whole = a.path.read_text()
+    steps = section_span(whole, STEPS)
+    text, rest = (whole[:steps.start()], whole[steps.start():]) if steps else (whole, "")
+    text = text.rstrip("\n")
     gap = "\n" if BULLET.match(strip_comments(text).rstrip().splitlines()[-1]) else "\n\n"
-    a.rewrite(text + gap + "".join(f"- {' '.join(n.split())}\n" for n in notes))
+    a.rewrite(text + gap + "".join(f"- {' '.join(n.split())}\n" for n in notes) + (f"\n{rest}" if rest else ""))
+
+
+def append_steps(a: Record, steps: list[str]) -> None:
+    """A numbered line per step at the end of an action's ## Steps, counted on from the steps it has."""
+    if not steps:
+        return
+    have = [ln for ln in strip_comments(section(a.body, STEPS)).splitlines() if ln.strip()]
+    new = [f"{n}. {' '.join(s.split())}" for n, s in enumerate(steps, len(have) + 1)]
+    put_section(a, STEPS, "\n".join([*have, *new]))
 
 
 def set_branch(tr: Tracker, t: Record, branch: str, note: str = "") -> None:

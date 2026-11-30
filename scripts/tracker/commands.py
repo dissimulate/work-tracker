@@ -19,7 +19,8 @@ from .schema import (BLOCKER, DEFAULT_LABELS, EVENTS, EVENTS_FILE, EVIDENCE, EVI
     KINDS, LIVE_SYNC_S, MERGED_CARRY_FORWARD_MAX, NO_STAGE, OPEN_STAGES, OPTION_RULE, OWNER_HINT, README_TOKEN_BUDGET,
     SCALES, SCHEMA, STAGES, STATUSES, WORDS_KEPT, a_kind, csv, dated, day_text, days_since, fit, id_kind, kind_names,
     options_problems, parse_options, read_value, resolution_who, stage_of, today, utc_now, Option)
-from .model import (LOG, SAFE_NAME, all_trackers, any_tracker, append_event, append_notes, append_to_section,
+from .model import (LOG, SAFE_NAME, all_trackers, any_tracker, append_event, append_notes, append_steps,
+    append_to_section,
     archived_at, archived_trackers, blocker_link, close_action, drop_from_section, id_list, link_url, load_record,
     names, put_section, read_events, relabel, replace_in_section, resolution, same_repo, sequence, set_branch, short,
     sort_key, tracker_at, unknown_dep, Record, Tracker)
@@ -872,12 +873,12 @@ def cmd_act(args):
         die("--done or --drop, not both")
     if blocks and (args.done or args.drop):
         die("--blocks with --done or --drop: a closed action blocks nothing")
-    notes = args.note or []
+    notes, steps = args.note or [], args.step or []
     due = None if args.due is None else read_value("due", args.due)
     a = existing(tr, "action", args.target)
     if a:
-        if not (args.done or args.drop or args.note or refs or unrefs or blocks or due is not None or args.title):
-            die("nothing to change: pass --done, --drop, --note, --refs, --unref, --blocks, --due or --title")
+        if not (args.done or args.drop or notes or steps or refs or unrefs or blocks or due is not None or args.title):
+            die("nothing to change: pass --done, --drop, --note, --step, --refs, --unref, --blocks, --due or --title")
         if args.title:
             old = a.get("title")
             a.change({"title": " ".join(args.title.split())})
@@ -891,6 +892,11 @@ def cmd_act(args):
             a.change({"due": due})
             append_event(tr, "action.updated", f"{a.id} due {due}" if due else f"{a.id} has no due date now",
                          [a.id, *a.list("refs")], action=a.id)
+        if steps:
+            append_steps(a, steps)
+            a.change()
+            append_event(tr, "action.updated", f"{a.id} has {len(steps)} more step{'s' * (len(steps) > 1)}: "
+                         f"{short('; '.join(steps))}", [a.id, *a.list("refs")], action=a.id)
         if args.done or args.drop:
             print(close_action(tr, a, "done" if args.done else "dropped", notes))
             return
@@ -906,6 +912,7 @@ def cmd_act(args):
     refuse_similar(tr, "action", args.target, args.force)
     a = new_record(tr, "action", tr.next_id("action"), args.target, refs=refs, due=due or "")
     append_notes(a, notes)
+    append_steps(a, steps)
     newly = block_tickets(tr, a.id, blocks)
     append_event(tr, "action.added", LOG["action"].format(title=args.target) + (f" (due {due})" if due else "")
                  + (f"; blocks {', '.join(newly)}" if newly else ""), [a.id, *refs, *newly], action=a.id)

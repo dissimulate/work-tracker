@@ -601,7 +601,9 @@ ACTION_BAR = (
     "An action is a task for the user that you cannot or should not do: talk to or follow up with a person, get an "
     "access or a sign-off, a step on a system you have no access to. It is never your own next step (`next`), a "
     "wait the PR shows (a review, checks), or a choice (a decision). Ask the user before you add one, unless they "
-    "asked for it: `tracker act \"<what to do, with whom>\" --refs <ids>`. When the user says it is done, or no "
+    "asked for it: `tracker act \"<what to do, with whom>\" --refs <ids>`. Its text is one short line the user "
+    "reads in a list; when how to do it takes a command or more than one step, give each as `--step \"<one step, a "
+    "command to run in backticks>\"`, in order, and keep them out of the text. When the user says it is done, or no "
     "longer needed, close it: `tracker act A-<n> --done` (or `--drop`), with `--note \"<outcome>\"` when it has one. "
     "A note is one fact (the context when you add it, the reply when it comes): `--note` repeats. When the user "
     "gives a day it is due by, pass `--due YYYY-MM-DD`; never set one they did not give.")
@@ -644,6 +646,7 @@ class Kind:
     rule: str = ""  # what `tracker rules` says of its file beyond its sections
 
 
+STEPS = "Steps"  # an action's one section: how to do it, when its title does not say
 KINDS = {
     "ticket": Kind("tickets", "", "new", ("Plan", "Carry forward", "Links"), ("Plan", "Carry forward", "Links"),
                    rule=f"Carry forward ≤ {MERGED_CARRY_FORWARD_MAX} bullets once done. Ids: letters, "
@@ -651,8 +654,10 @@ KINDS = {
     "decision": Kind("decisions", "D", "decide", ("Question", "Options", "Notes", "Resolution"), ("Question",),
                      "Resolution", frozenset({"ticket"}), f"{OPTION_RULE} ## Resolution holds one dated line per "
                                                           "answer, `YYYY-MM-DD (who): answer`; the latest holds."),
-    "action": Kind("actions", "A", "act", refs=frozenset({"ticket", "decision"}),
-                   rule="A task for the user; its body holds note lines, one fact each (`tracker act A-<n> --note`)."),
+    "action": Kind("actions", "A", "act", (STEPS,), refs=frozenset({"ticket", "decision"}),
+                   rule="A task for the user. Before any section, note lines, one fact each (`tracker act A-<n> "
+                        "--note`). ## Steps, when how to do it takes more than its title: numbered steps, one line "
+                        "each, a command to run in backticks (`tracker act A-<n> --step`)."),
 }
 
 

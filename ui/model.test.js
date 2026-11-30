@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
 import { GRAPH, MEANINGS, agentStatus, bodyParts, changesOf, columnsThatFit, filterCounts, filterRows, findCli, fitWidth, idWidth, followNotice, graphLayout, hhmm, menuNotice, linkTarget, liveLine, meaningOf, moveStatus,
-  naturalCompare, nextSort, parseOpen, plainInline, rowStatus, rowWord, sessionOn, sortRows, syncDue, isLoading } from "./model.js";
+  naturalCompare, nextSort, parseOpen, plainInline, rowStatus, rowWord, sessionOn, sortRows, syncDue, isLoading, stepsOf } from "./model.js";
 
 const row = (id, step, links = [], extra = {}) => ({
   id, step, links, state: "ready", stage: "todo", closed: false, gate: { state: "ready" }, order: step, sort: {}, ...extra,
@@ -284,4 +284,13 @@ test("the view loads until it has a page or a reason it has none", () => {
   assert.equal(isLoading({ ...first, starting: false, slug: "a" }), true); // a tracker is being read
   assert.equal(isLoading({ ...first, starting: false, slug: "a", error: "gone" }), false); // it could not be read
   assert.equal(isLoading({ ...first, view: {}, slug: "a" }), false);
+});
+
+test("steps: an action's numbered lines, each with the commands it names; null for any other text", () => {
+  assert.deepEqual(stepsOf("1. Get the token\n\n2. Run `just check --live`, then `just report`"), [
+    { n: "1", text: "Get the token", commands: [] },
+    { n: "2", text: "Run `just check --live`, then `just report`", commands: ["just check --live", "just report"] },
+  ]);
+  assert.equal(stepsOf("1. One\nand a line by hand"), null);
+  assert.equal(stepsOf(""), null);
 });

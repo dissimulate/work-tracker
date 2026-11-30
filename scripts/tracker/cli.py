@@ -187,6 +187,9 @@ def build_parser():
     sp.add_argument("--note", action="append", help="one fact: the context (what to ask or say, and why), or the "
                                                    "reply or outcome; a line in the action. Repeat it for each "
                                                    "fact")
+    sp.add_argument("--step", action="append", help="one step of how to do it, when its text does not say: a line "
+                                                   "of its numbered ## Steps, a command to run in backticks. "
+                                                   "Repeat it for each step, in order")
     sp.add_argument("--due", metavar="YYYY-MM-DD", help="the day the user should do it by, only one they gave; "
                                                        "`none` removes it")
     sp.add_argument("--title", help="a new text for the action (by A-id)")

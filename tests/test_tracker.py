@@ -6584,6 +6584,22 @@ class Actions(unittest.TestCase):
         self.assertEqual(contract.check(self.tr()), ([], ["README.md: ## Context lists nothing"]))
         self.assertIn("Actions: An action is a task for the user", run("rules"))
 
+    def test_an_action_holds_numbered_steps_apart_from_its_notes(self):
+        s, t = self.s, self.t
+        run(*t, "act", "Rotate the key", "--step", "Open  the console", "--step", "Run `just rotate --env prod`")
+        path = store.HOME / s / "actions/A-01.md"
+        self.assertTrue(path.read_text().endswith("## Steps\n\n1. Open the console\n2. Run `just rotate --env prod`\n"))
+        run(*t, "act", "A-01", "--note", "Sam owns the console")  # a note stays out of the steps
+        run(*t, "act", "A-01", "--step", "Tell the team")
+        text = path.read_text()
+        self.assertLess(text.index("- Sam owns the console"), text.index("\n## Steps"))
+        self.assertTrue(text.endswith("2. Run `just rotate --env prod`\n3. Tell the team\n"))
+        self.assertIn("3. Tell the team", data(s)["records"]["A-01"]["body"])
+        self.assertIn("2. Run `just rotate --env prod`", run(*t, "show", "A-01", "--section", "steps"))
+        self.assertNotIn("Steps", run(*t, "check"))
+        self.assertIn("--step", run(*t, "act", "A-01", code=2))
+        self.assertIn("## Steps", run("rules"))
+
     def test_the_brief_lists_open_actions_and_asks_about_old_ones(self):
         run(*self.t, "act", "Ask Sam whether the billing API keeps v1", "--refs", "T-1")
         run(*self.t, "act", "Get read access to the prod DB")
