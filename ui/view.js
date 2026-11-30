@@ -22,7 +22,7 @@
 //                       view follows that agent's tracker, unless it was opened on a tracker
 import { PathBuilder, View, div } from "gpui-kit";
 import { Popover, Popup, Textarea, TextareaState, TextView, h_flex, v_flex } from "gpui-base";
-import { agentStatus, bodyParts, changesOf, columnsThatFit, filterCounts, filterRows, findCli, fitWidth, followNotice, idWidth, isLoading, GRAPH, graphLayout, liveLine, linkTarget, meaningOf, menuNotice, moveStatus, nextSort, parseOpen,
+import { agentStatus, bodyParts, literal, stepsOf, changesOf, columnsThatFit, filterCounts, filterRows, findCli, fitWidth, followNotice, idWidth, isLoading, GRAPH, graphLayout, liveLine, linkTarget, meaningOf, menuNotice, moveStatus, nextSort, parseOpen,
   plainInline, rowStatus, rowWord, sessionOn, sortRows, syncDue } from "./model.js";
 import { button, card, cards, chip, chipButton, dropdown, field, modal, RADIUS, rule, SIZE, SPACE, TEXT, toggle, tone } from "./style.js";
 
@@ -306,6 +306,7 @@ export function trackerView(host) {
 
     closeRecord(cx) {
       this.selected = null;
+      this.copied = null;
       cx.notify();
     }
 
@@ -313,8 +314,9 @@ export function trackerView(host) {
 
     mono(el) { return el.font_family(host.font()); }
 
-    md(id, text) {
-      return TextView.markdown(id, text).on_link_click((url, cx) => this.follow(url, cx));
+    // `select`: its text can be selected and copied, for text nothing around it takes a click on.
+    md(id, text, select = false) {
+      return TextView.markdown(id, text).selectable(select).on_link_click((url, cx) => this.follow(url, cx));
     }
 
     // Every part of the page that opens: its head, and its body while open.
@@ -617,7 +619,7 @@ export function trackerView(host) {
       const rows = [
         ...(r.gate.text && r.gate.state !== "ready" ? [["gate", div().child(r.gate.text)]] : []),
         ...(r.time.length ? [["time", div().child(r.time.map(x => `${x.name} ${x.text}`).join(" · "))]] : []),
-        ...(r.line ? [[r.line.label, this.md(`line-${r.id}`, r.line.text)]] : []),
+        ...(r.line ? [[r.line.label, this.md(`line-${r.id}`, r.line.text, true)]] : []),
         ...(r.move ? [["move", div().text_color(tone(moveStatus(r.move), t)).child(r.move.text)]] : []),
         ...r.prs.map(pr => ["PR", h_flex().flex_wrap().gap(SPACE.sm).items_center()
           .child(this.prLink(`modal-${r.id}`, pr, t))
@@ -628,18 +630,36 @@ export function trackerView(host) {
         ...r.links.map((x, i) => [x.label, this.linkText(`link-${r.id}-${i}`, x, t)]),
         ...this.nowRows(view.now?.items.find(item => item.key === id), t),
       ];
-      const parts = bodyParts(r.body).map((x, i) => this.part(x.label, this.md(`body-${r.id}-${i}`, x.text)));
+      const parts = bodyParts(r.body).map((x, i) => this.part(x.label,
+        (x.label === "Steps" && this.steps(r.id, x.text, t)) || this.md(`body-${r.id}-${i}`, x.text, true)));
       // An open decision's choices come right after its question.
       if (r.answer) parts.splice(bodyParts(r.body).findIndex(x => x.label === "Question") + 1, 0, this.answerPart(r, t));
       return modal("details", t, this.width, this.keys, cx => this.closeRecord(cx), [
         this.modalHead([
           this.mono(div().flex_none().text_color(t.muted).child(r.id)),
           chip(rowWord(r), rowStatus(r), t),
-          div().flex_1().min_w(0).text_size(TEXT.title).font_medium().child(r.title),
+          div().flex_1().min_w(0).text_size(TEXT.title).font_medium().child(this.md(`title-${r.id}`, literal(r.title), true)),
         ], t),
         this.grid(rows, t),
         ...parts,
       ]);
+    }
+
+    // An action's steps, a row each: its number, its text, and a button per command it names that copies the command.
+    // null for text that is not all numbered steps.
+    steps(id, text, t) {
+      const steps = stepsOf(text);
+      return steps && cards(steps.map(s => card(`step-${id}-${s.n}`, [
+        this.mono(div().flex_none().text_color(t.dim).child(`${s.n}.`)),
+        div().flex_1().min_w(0).py(SPACE.sm).child(this.md(`step-${id}-${s.n}-text`, s.text, true)),
+      ], t, { after: s.commands.map((command, i) => {
+        const key = `copy-${id}-${s.n}-${i}`;
+        return chipButton(key, this.copied === key ? "Copied" : "Copy", "mark-done", t, cx => {
+          cx.write_to_clipboard(command);
+          this.copied = key;
+          cx.notify();
+        });
+      }) })));
     }
 
     part(label, ...children) {

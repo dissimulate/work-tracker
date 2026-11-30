@@ -4,6 +4,15 @@ The changes a user of the plugin sees, per release. How to add one: CLAUDE.md.
 
 ## Unreleased
 
+### Added
+
+- An action can hold numbered steps: `tracker act "<what to do>" --step "..." --step "..."`, and `tracker act A-<n> --step "..."` adds one later. The agent is told to keep an action's text to one short line and to put a command, or more than one step, in its steps.
+- An opened action in the view lists its steps by number, with a Copy button beside each command.
+
+### Changed
+
+- The text of an opened ticket, decision or action in the view can be selected and copied, its title too.
+
 ## 0.33.0 - 2026-11-26
 
 ### Added

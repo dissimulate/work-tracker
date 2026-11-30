@@ -194,6 +194,19 @@ export const plainInline = text => String(text)
   .replace(/\[([^\]]+)\]\([^)\s]+\)/g, "$1").replace(/`([^`]+)`/g, "$1")
   .replace(/\*\*([^*]+)\*\*/g, "$1").replace(/(?<![*\w])\*([^*\s][^*]*)\*(?!\w)/g, "$1");
 
+// Text as Markdown that shows it as it is: a title is no Markdown, and drawn as one it would lose a `<token>` (read as
+// a tag) and turn `*` and `_` into marks.
+export const literal = text => String(text ?? "").replace(/[\\`*_{}[\]<>()#+\-.!|~]/g, "\\$&");
+
+// An action's ## Steps as its numbered steps, each with the commands it names in backticks, for a button that copies
+// one. null when a line of the text is no numbered step (a hand edit): the view then draws the text as it is.
+export function stepsOf(text) {
+  const lines = String(text ?? "").split("\n").filter(line => line.trim());
+  const steps = lines.map(line => /^\s*(\d+)\.\s+(.+)$/.exec(line));
+  if (!steps.length || steps.some(m => !m)) return null;
+  return steps.map(m => ({ n: m[1], text: m[2].trim(), commands: [...m[2].matchAll(/`([^`]+)`/g)].map(c => c[1]) }));
+}
+
 // `tracker open`'s request: "<slug>/<id>", the id optional.
 export function parseOpen(text) {
   const [slug, ...rest] = String(text ?? "").split("/");
