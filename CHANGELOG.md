@@ -11,7 +11,7 @@ The changes a user of the plugin sees, per release. How to add one: CLAUDE.md.
 
 ### Changed
 
-- The text of an opened ticket, decision or action in the view can be selected and copied, and its title shows `code` as code.
+- The text of an opened ticket, decision or action in the view can be selected and copied, its title too.
 
 ## 0.33.0 - 2026-11-26
 

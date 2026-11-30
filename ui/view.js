@@ -22,7 +22,7 @@
 //                       view follows that agent's tracker, unless it was opened on a tracker
 import { PathBuilder, View, div } from "gpui-kit";
 import { Popover, Popup, Textarea, TextareaState, TextView, h_flex, v_flex } from "gpui-base";
-import { agentStatus, bodyParts, stepsOf, changesOf, columnsThatFit, filterCounts, filterRows, findCli, fitWidth, followNotice, idWidth, isLoading, GRAPH, graphLayout, liveLine, linkTarget, meaningOf, menuNotice, moveStatus, nextSort, parseOpen,
+import { agentStatus, bodyParts, literal, stepsOf, changesOf, columnsThatFit, filterCounts, filterRows, findCli, fitWidth, followNotice, idWidth, isLoading, GRAPH, graphLayout, liveLine, linkTarget, meaningOf, menuNotice, moveStatus, nextSort, parseOpen,
   plainInline, rowStatus, rowWord, sessionOn, sortRows, syncDue } from "./model.js";
 import { button, card, cards, chip, chipButton, dropdown, field, modal, RADIUS, rule, SIZE, SPACE, TEXT, toggle, tone } from "./style.js";
 
@@ -638,7 +638,7 @@ export function trackerView(host) {
         this.modalHead([
           this.mono(div().flex_none().text_color(t.muted).child(r.id)),
           chip(rowWord(r), rowStatus(r), t),
-          div().flex_1().min_w(0).text_size(TEXT.title).font_medium().child(this.md(`title-${r.id}`, r.title, true)),
+          div().flex_1().min_w(0).text_size(TEXT.title).font_medium().child(this.md(`title-${r.id}`, literal(r.title), true)),
         ], t),
         this.grid(rows, t),
         ...parts,

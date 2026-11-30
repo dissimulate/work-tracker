@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
 import { GRAPH, MEANINGS, agentStatus, bodyParts, changesOf, columnsThatFit, filterCounts, filterRows, findCli, fitWidth, idWidth, followNotice, graphLayout, hhmm, menuNotice, linkTarget, liveLine, meaningOf, moveStatus,
-  naturalCompare, nextSort, parseOpen, plainInline, rowStatus, rowWord, sessionOn, sortRows, syncDue, isLoading, stepsOf } from "./model.js";
+  naturalCompare, nextSort, parseOpen, plainInline, rowStatus, rowWord, sessionOn, sortRows, syncDue, isLoading, stepsOf, literal } from "./model.js";
 
 const row = (id, step, links = [], extra = {}) => ({
   id, step, links, state: "ready", stage: "todo", closed: false, gate: { state: "ready" }, order: step, sort: {}, ...extra,
@@ -293,4 +293,8 @@ test("steps: an action's numbered lines, each with the commands it names; null f
   ]);
   assert.equal(stepsOf("1. One\nand a line by hand"), null);
   assert.equal(stepsOf(""), null);
+});
+
+test("literal: a title's marks show as they are", () => {
+  assert.equal(literal("Run X=<token> just a_b *now*"), String.raw`Run X=\<token\> just a\_b \*now\*`);
 });
